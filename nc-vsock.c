@@ -139,14 +139,19 @@ static int tcp_connect(const char *node, const char *service)
 	return fd;
 }
 
-static int vsock_connect(const char *cid_str, const char *port_str)
+static int vsock_connect(const char *cid_str, const char *port_str, const char *shut)
 {
 	int fd;
 	int cid;
 	int port;
+    int enable_shutdown = 0;
 	struct sockaddr_vm sa = {
 		.svm_family = AF_VSOCK,
 	};
+    if ((strcmp(shut, "true") == 0) ||
+        (strcmp(shut, "TRUE") == 0)
+       )
+    enable_shutdown = 1;
 
 	cid = parse_cid(cid_str);
 	if (cid < 0) {
@@ -168,7 +173,10 @@ static int vsock_connect(const char *cid_str, const char *port_str)
 
 	if (connect(fd, (struct sockaddr*)&sa, sizeof(sa)) != 0) {
 		perror("connect");
-		close(fd);
+		if (!enable_shutdown)
+            close(fd);
+        else
+            shutdown(fd, SHUT_WR);
 		return -1;
 	}
 
@@ -200,7 +208,9 @@ static int get_remote_fd(int argc, char **argv)
 		}
 		return remote_fd;
 	} else if (argc == 3) {
-		return vsock_connect(argv[1], argv[2]);
+		return vsock_connect(argv[1], argv[2], "false");
+	} else if (argc > 3) {
+		return vsock_connect(argv[1], argv[2], argv[3]);
 	} else {
 		fprintf(stderr, "usage: %s [-l <port> [-t <dst> <dstport>] | <cid> <port>]\n", argv[0]);
 		return -1;
